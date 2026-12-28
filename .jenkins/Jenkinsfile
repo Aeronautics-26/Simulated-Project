@@ -26,14 +26,10 @@ pipeline {
                 }
             }
         }
-        stage('Publish') {
+        stage('Bundle') {
             steps {
-                echo 'Deploying to Maven'
-                withCredentials([
-                    usernamePassword(credentialsId: 'publishing-user-credentials', usernameVariable: 'local_maven_user', passwordVariable: 'local_maven_token')
-                ]) {
-                    sh './gradlew publish'
-                }
+                echo 'Building four-in-one Fabric JAR'
+                sh './gradlew build4In1Jar'
             }
         }
     }

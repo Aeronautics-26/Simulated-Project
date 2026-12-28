@@ -6,9 +6,9 @@ All Rights Reserved
 Copyright (c) The Simulated Team / The Creators of Aeronautics
 
 This license applies to any files under the following directories:
-- ./aeronautics/common/src/main/resources/assets/
-- ./simulated/common/src/main/resources/assets/
-- ./offroad/common/src/main/resources/assets/
+- ./aeronautics/src/main/resources/assets/
+- ./simulated/src/main/resources/assets/
+- ./offroad/src/main/resources/assets/
 
 ---
 

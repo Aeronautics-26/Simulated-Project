@@ -1,0 +1,78 @@
+package dev.eriksonn.aeronautics.mixin.create_sublevel;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.zurrtum.create.client.foundation.blockEntity.behaviour.ValueBox;
+import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.companion.math.Pose3dc;
+import dev.ryanhcode.sable.sublevel.ClientSubLevel;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+
+/**
+ * Renders Create value/filter controls at a sub-level's physical pose instead
+ * of at the hidden plot coordinates stored by their block entities.
+ */
+@Mixin(value = ValueBox.class, remap = false)
+public abstract class ValueBoxMixin {
+
+    @Shadow
+    protected BlockPos pos;
+
+    @WrapOperation(
+            method = "submit", // PORT-26.3: Create Fly renamed render to submit (same translate first)
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lcom/mojang/blaze3d/vertex/PoseStack;translate(DDD)V",
+                    ordinal = 0,
+                    remap = true
+            )
+    )
+    private void aeronautics$renderAtPhysicalSubLevelPose(
+            final PoseStack poseStack,
+            final double localX,
+            final double localY,
+            final double localZ,
+            final Operation<Void> original,
+            @Local(argsOnly = true) final Minecraft minecraft,
+            @Local(argsOnly = true) final Vec3 camera,
+            @Local(argsOnly = true) final float partialTick
+    ) {
+        if (minecraft.level == null) {
+            original.call(poseStack, localX, localY, localZ);
+            return;
+        }
+
+        final ClientSubLevel subLevel =
+                (ClientSubLevel) Sable.HELPER.getContaining(minecraft.level, this.pos);
+        if (subLevel == null) {
+            original.call(poseStack, localX, localY, localZ);
+            return;
+        }
+
+        final Pose3dc pose = subLevel.renderPose(partialTick);
+        final Vec3 physicalOrigin = pose.transformPosition(Vec3.atLowerCornerOf(this.pos));
+        // A full block's face and the control quad sit on the same plane, so shift the control a tenth toward the
+        // camera: it never sinks into the block and looks unchanged from the front.
+        final Vec3 toCamera = camera.subtract(physicalOrigin);
+        final Vec3 nudge = toCamera.lengthSqr() > 1.0E-6 ? toCamera.normalize().scale(0.1) : Vec3.ZERO;
+        original.call(
+                poseStack,
+                physicalOrigin.x + nudge.x - camera.x,
+                physicalOrigin.y + nudge.y - camera.y,
+                physicalOrigin.z + nudge.z - camera.z
+        );
+        // The hull's rotation has to be applied: Create offsets the control from the block corner in the block's own
+        // axes, so without it the control lands beside the block once the ship is turned. Scale stays out — it skewed
+        // the quad. The translation is exact (renderPose maps plot to world space, checked with a live probe).
+        poseStack.rotate(new Quaternionf().set(pose.orientation()));
+    }
+}
