@@ -66,7 +66,7 @@ configureModProject(project(':simulated'), 'simulated')
 configureModProject(project(':offroad'), 'offroad')
 configureModProject(project(':aeronautics'), 'aeronautics')
 
-def bundledModuleNames = ['sable', 'simulated', 'offroad']
+def bundledModuleNames = ['simulated', 'offroad']
 def aeronauticsMetadata = project(':aeronautics').layout.buildDirectory.file('resources/main/fabric.mod.json')
 def bundledMetadata = layout.buildDirectory.file('generated/4in1/fabric.mod.json')
 
@@ -97,11 +97,11 @@ def generate4In1Metadata = tasks.register('generate4In1Metadata') {
 
 tasks.register('build4In1Jar', Jar) {
     group = 'build'
-    description = 'Builds one Fabric JAR containing Sable (with Veil), Simulated, Offroad, and Aeronautics.'
+    description = 'Builds one Fabric JAR containing Simulated, Offroad and Aeronautics. Requires the separate Sable jar.'
     dependsOn generate4In1Metadata
-    dependsOn 'sableWithVeilJar', ':simulated:jar', ':offroad:jar', ':aeronautics:jar'
+    dependsOn ':simulated:jar', ':offroad:jar', ':aeronautics:jar'
 
-    archiveFileName = "create-aeronautics-4in1-fabric-${minecraft_version}-${mod_version}.jar"
+    archiveFileName = "create-simulated-bundled-fabric-${minecraft_version}-${mod_version}.jar"
     destinationDirectory = layout.buildDirectory.dir('libs')
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     preserveFileTimestamps = false
@@ -117,12 +117,7 @@ tasks.register('build4In1Jar', Jar) {
 
     bundledModuleNames.each { moduleName ->
         from({
-            if (moduleName == 'sable') {
-                // The bundle carries the Sable jar that already embeds Veil, so one bundled jar is self-sufficient.
-                sableJar
-            } else {
-                project(":${moduleName}").tasks.named('jar').get().archiveFile.get().asFile
-            }
+            project(":${moduleName}").tasks.named('jar').get().archiveFile.get().asFile
         }) {
             into 'META-INF/jars'
             rename { "${moduleName}.jar" }
